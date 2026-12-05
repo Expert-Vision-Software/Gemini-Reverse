@@ -7,7 +7,7 @@ import type { ModelDef, ModelInput } from './types/model.js';
 import type { IModelOutput } from './types/output.js';
 import type { IWebImage, IGeneratedImage, IGeneratedVideo, IGeneratedMedia } from './types/media.js';
 import type { IDeepResearchResult, IDeepResearchStatus } from './types/research.js';
-import type { AddGemOptions, AskOptions, GeminiClient, GeminiClientGenerateContentOptions, GeminiClientGenerateOptions, GeminiClientStreamGuestOptions, GeminiOptions, ResearchOptions, SetGemOptions } from './types/gemini.js';
+import type { AddGemOptions, AskOptions, GeminiClient, GeminiClientGenerateContentOptions, GeminiClientGenerateOptions, GeminiClientStreamGuestOptions, GeminiCookies, GeminiOptions, ResearchOptions, SetGemOptions } from './types/gemini.js';
 import type { IChatSession, NewChatOptions } from './types/chat.js';
 import type { ModelIdentifier } from './constants.js';
 
@@ -32,7 +32,7 @@ import { ChatHistory, ChatTurn } from './types/chat.js';
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
 
 export class Gemini implements GeminiClient {
-    cookies: Record<string, string>;
+    cookies: GeminiCookies;
     proxy: string | null;
     verbose: boolean;
     timeout: number;
@@ -54,6 +54,7 @@ export class Gemini implements GeminiClient {
     constructor(opts: GeminiOptions = {}) {
         const {
             secure_1psid = null,
+            cookies = null,
             proxy = null,
             timeout = 300000,
             autoClose = false,
@@ -64,6 +65,7 @@ export class Gemini implements GeminiClient {
             endpoints = {},
         } = opts;
         this.cookies = secure_1psid ? { '__Secure-1PSID': secure_1psid } : {};
+        Object.assign(this.cookies, cookies || {});
         this.proxy = proxy;
         this.verbose = verbose;
         this.timeout = timeout;
@@ -74,7 +76,7 @@ export class Gemini implements GeminiClient {
         this.endpoints = { ...Endpoint, ...endpoints };
 
         this._ready = false;
-        this._guest = !secure_1psid;
+        this._guest = !this.cookies['__Secure-1PSID'];
         this.accessToken = null;
         this.buildLabel = null;
         this.sessionId = null;
@@ -94,6 +96,14 @@ export class Gemini implements GeminiClient {
                 if (this._guest) {
                     await this._getGuestCookie();
                 } else {
+                    if (!this.cookies['OSID']) {
+                        console.warn(
+                            '[gemini-web-sdk] Authenticated cookie jar has no host-only OSID cookie for gemini.google.com. ' +
+                            'Since 2026-11-20, authenticated RPCs require OSID in addition to __Secure-1PSID; ' +
+                            'a __Secure-1PSID-only jar is redirected to ServiceLogin. ' +
+                            'Pass the complete cookie map via the `cookies` option.',
+                        );
+                    }
                     const [accessToken, buildLabel, sessionId, language, pushId, validCookies] = await getAccessToken(
                         this.cookies, this.proxy, this.verbose,
                         { maxHeaderSize: this.maxResponseHeaderSize, endpoints: this.endpoints },

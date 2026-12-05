@@ -1,6 +1,6 @@
 export type { EndpointOverrides, ModelIdentifier } from './src/constants.js';
 export type { NewChatOptions, GenerateContentOptions } from './src/types/chat.js';
-export type { GeminiOptions, AskOptions, ResearchOptions, AddGemOptions, SetGemOptions } from './src/types/gemini.js';
+export type { GeminiOptions, GeminiCookies, AskOptions, ResearchOptions, AddGemOptions, SetGemOptions } from './src/types/gemini.js';
 
 export { GRPC, Endpoint, Headers } from './src/constants.js';
 export { Gemini } from './src/gemini.js';

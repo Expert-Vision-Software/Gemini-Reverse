@@ -7,6 +7,7 @@ An unofficial Node.js client for [Google Gemini](https://gemini.google.com), ins
 ## Features
 
 - **Guest Mode** — Works without any Google account or cookies. Supports multi-turn chat sessions in guest mode.
+- **Full Cookie Jar** — Construct the client with the complete `gemini.google.com` cookie map (including the host-only `OSID`), composed into a single `Cookie` header on every request.
 - **Image Generation** — Natively supports generating and editing images with natural language. Supports full-size image fetching.
 - **Video Generation** — Generates short videos from text prompts. Automatically polls until the video is ready and returns an authenticated download URL.
 - **Audio & Music Generation** — Supports generating audio and music content natively, returning both MP3 and MP4 formats.
@@ -21,6 +22,7 @@ An unofficial Node.js client for [Google Gemini](https://gemini.google.com), ins
 
 - [Installation](#installation)
 - [Authentication](#authentication)
+  - [Cookie contract (since 2026-11-20)](#cookie-contract-since-2026-11-20)
 - [Usage](#usage)
   - [Initialization](#initialization)
   - [Guest Mode](#guest-mode)
@@ -60,9 +62,45 @@ npm install gemini-web-sdk
 
 ## Authentication
 
-- Go to [gemini.google.com](https://gemini.google.com) and log in with your Google account
-- Press F12 to open DevTools, go to the `Application` tab → `Cookies` → `https://gemini.google.com`
-- Copy the value of `__Secure-1PSID`
+### Cookie contract (since 2026-11-20)
+
+Around **2026-11-20** Google changed `gemini.google.com` authentication: RPCs sent with only `__Secure-1PSID` (with or without `__Secure-1PSIDTS`) now receive a `302` to Google's ServiceLogin page. Authenticated requests must send the complete cookie set for `gemini.google.com`, including the **host-only `OSID` cookie scoped to `gemini.google.com`**. `__Secure-OSID` does not substitute for it.
+
+The following rules were validated against a live session:
+
+| Cookie | Required | Notes |
+| --- | --- | --- |
+| `__Secure-1PSID` | Yes | Primary login cookie. |
+| `OSID` (host-only, `gemini.google.com`) | Yes | The app host rejects jars without it. |
+| `__Secure-1PSIDTS` | No | Optional while the secondary binding (`APISID` + `SAPISID` + `LSID`) is live. |
+| `__Secure-OSID` | No | Optional; it does **not** replace the host-only `OSID`. |
+| `APISID`, `SAPISID`, `LSID` | Recommended | Keep them so the secondary binding stays live. |
+
+To capture a jar that satisfies the contract:
+
+- Go to [gemini.google.com](https://gemini.google.com) and log in with your Google account.
+- Press F12 to open DevTools, go to the `Application` tab → `Cookies` → `https://gemini.google.com`.
+- Copy **every** cookie for that host — in particular `OSID` — not just `__Secure-1PSID`.
+
+Pass the complete jar through the `cookies` option. The SDK composes it into a single `Cookie` header on every request:
+
+```js
+import { Gemini } from 'gemini-web-sdk';
+
+const client = new Gemini({
+    cookies: {
+        '__Secure-1PSID': 'YOUR_SECURE_1PSID',
+        '__Secure-1PSIDTS': 'YOUR_SECURE_1PSIDTS',
+        OSID: 'YOUR_OSID',
+        '__Secure-OSID': 'YOUR_SECURE_OSID',
+        APISID: 'YOUR_APISID',
+        SAPISID: 'YOUR_SAPISID',
+        LSID: 'YOUR_LSID',
+    },
+});
+```
+
+> **Backward compatibility:** `new Gemini({ secure_1psid })` still works and is merged into the jar as a fallback, but a `__Secure-1PSID`-only jar no longer authenticates after 2026-11-20. When the authenticated jar has no host-only `OSID`, the SDK logs a warning when the client initializes instead of failing hard; the first RPC will still be redirected to ServiceLogin. The SDK only sees cookie names, so it can verify that an `OSID` entry is present, not which domain it belongs to — capture it from the `gemini.google.com` cookie list.
 
 > If you don't have a Google account or want to test without authentication, see [Guest Mode](#guest-mode).
 
@@ -76,7 +114,13 @@ Import the package and initialize a client with your cookies.
 import { Gemini } from 'gemini-web-sdk';
 
 const client = new Gemini({
-    secure_1psid: 'YOUR_SECURE_1PSID',
+    // Recommended since 2026-11-20: the complete gemini.google.com jar,
+    // including the host-only OSID cookie. See "Cookie contract" above.
+    cookies: {
+        '__Secure-1PSID': 'YOUR_SECURE_1PSID',
+        OSID: 'YOUR_OSID',
+    },
+    // secure_1psid: 'YOUR_SECURE_1PSID',   // legacy shortcut; PSID-only jars no longer authenticate
     proxy: null,                            // optional, e.g. 'http://host:port'
     timeout: 300000,                        // request timeout in ms, default 300000
     autoClose: false,                       // auto-close client after inactivity
