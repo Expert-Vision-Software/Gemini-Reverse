@@ -34,8 +34,23 @@ export interface SetGemOptions {
     description?: string;
 }
 
+/**
+ * A complete cookie jar, keyed by cookie name. Entries are composed into a
+ * single `Cookie` header on every authenticated request. Include the host-only
+ * `OSID` cookie for `gemini.google.com`; a `__Secure-1PSID`-only jar is
+ * redirected to ServiceLogin since 2026-11-20.
+ */
+export interface GeminiCookies {
+    [name: string]: string;
+}
+
 export interface GeminiOptions {
     secure_1psid?: string | null;
+    /**
+     * Full cookie map to send on every request (including host-only `OSID`).
+     * Entries here take precedence over `secure_1psid` and are merged with it.
+     */
+    cookies?: GeminiCookies | null;
     proxy?: string | null;
     timeout?: number;
     autoClose?: boolean;
@@ -67,7 +82,7 @@ export interface GeminiClientGenerateContentOptions extends GeminiClientGenerate
 };
 
 export interface GeminiClient {
-    cookies: Record<string, string>;
+    cookies: GeminiCookies;
     proxy: string | null;
     accessToken: string | null;
     buildLabel: string | null;

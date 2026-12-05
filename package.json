@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "build": "tsup --config tsup.config.ts && tsc -p tsconfig.build.json --emitDeclarationOnly",
-    "test": "tsx test/rid-rcid.test.ts && tsx test/max-response-headers.test.ts"
+    "test": "tsx test/rid-rcid.test.ts && tsx test/max-response-headers.test.ts && tsx test/cookies.test.ts"
   },
   "dependencies": {
     "axios": "^1.13.6",
