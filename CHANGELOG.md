@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.0.0] - 2026-12-05
+
+### Added
+- Typed `cookies` option (`GeminiCookies`) accepting the complete `gemini.google.com` cookie map, including the host-only `OSID` (#7, #8, #10)
+  - `secure_1psid` remains supported and is merged in as a fallback; entries in the `cookies` map take precedence
+  - Authenticated mode is detected from the merged map, so a full map authenticates without `secure_1psid`
+  - Warns (not fails) at init if an authenticated jar lacks `OSID`; `__Secure-OSID` is not accepted as a substitute
+- Regression suite `test/cookies.test.ts` covering the full map, fallback, precedence, and warning behavior
+
+### Changed
+- **BREAKING**: Migrated the codebase to pure TypeScript with explicit type signatures across all exports and internal modules (#6)
+  - Removed legacy `index.js` and manual `index.d.ts` in favor of a unified `index.ts` entrypoint
+  - Build now via `tsup`, emitting dual ESM and CJS outputs to `dist/`; `package.json` uses conditional `exports` (`import`, `require`, `types`) and publishes only `dist`
+  - Resolves dynamic `require()` issues with Node built-ins and third-party dependencies under ESM
+  - README snippets updated to ESM syntax (`import { Gemini } from 'gemini-web-sdk'`); tests run via `tsx`
+
 ## [2.3.0] - 2026-09-13
 
 ### Added
